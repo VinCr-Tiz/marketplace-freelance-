@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from './api';
 import { useAuth } from './AuthContext';
-import { Alert, Loading } from './ui';
+import { Alert, Loading, formatDate } from './ui';
 
 const blank = {
   firstName: '', lastName: '', email: '', professionalTitle: '', bio: '', location: '', skillIds: [],
@@ -20,6 +20,8 @@ function Profile() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [summary, setSummary] = useState({ averageRating: 0, reviewCount: 0, completedProjects: 0 });
+  const [reviews, setReviews] = useState([]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +41,11 @@ function Profile() {
           skillIds: (profile.skills || []).map((item) => Number(item.id)),
         });
         setSkills(skillData.skills);
+        setSummary({
+          averageRating: Number(profile.average_rating),
+          reviewCount: profile.review_count,
+          completedProjects: profile.completed_projects,
+        });
       })
       .catch((err) => {
         if (err.name !== 'AbortError') setError(err.message);
@@ -48,6 +55,15 @@ function Profile() {
       });
     return () => controller.abort();
   }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    const controller = new AbortController();
+    api.get(`/users/${user.id}/reviews`, { signal: controller.signal })
+      .then((data) => setReviews(data.reviews))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [user]);
 
   function change(field) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
@@ -130,6 +146,43 @@ function Profile() {
           {busy ? 'در حال ذخیره…' : 'ذخیره پروفایل'}
         </button>
       </form>
+
+      <section className="profile-reviews">
+        <h2>اعتبار و نظرات</h2>
+        <div className="profile-rating-summary">
+          <div>
+            <strong>{summary.averageRating ? summary.averageRating.toFixed(1) : '—'}</strong>
+            <span className="stars">
+              {summary.averageRating
+                ? `${'★'.repeat(Math.round(summary.averageRating))}${'☆'.repeat(5 - Math.round(summary.averageRating))}`
+                : '☆☆☆☆☆'}
+            </span>
+            <span className="muted">از {summary.reviewCount} نظر</span>
+          </div>
+          <div>
+            <strong>{summary.completedProjects}</strong>
+            <span className="muted">پروژه تکمیل‌شده</span>
+          </div>
+        </div>
+        {reviews.length === 0 ? (
+          <p className="muted">هنوز نظری دریافت نکرده‌اید. پس از تکمیل پروژه، طرف مقابل می‌تواند به شما امتیاز دهد.</p>
+        ) : (
+          <div className="review-list">
+            {reviews.map((item) => (
+              <article className="review-item" key={item.id}>
+                <header>
+                  <strong>{item.reviewer.name}</strong>
+                  <span className="stars">
+                    {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
+                  </span>
+                </header>
+                <p>{item.comment}</p>
+                <span className="muted">{item.project.title} — {formatDate(item.createdAt)}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </section>
   );
 }
