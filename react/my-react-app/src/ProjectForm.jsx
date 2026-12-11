@@ -20,6 +20,7 @@ function ProjectForm() {
   const [form, setForm] = useState(initialForm);
   const [categories, setCategories] = useState([]);
   const [skills, setSkills] = useState([]);
+  const [skillQuery, setSkillQuery] = useState('');
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -181,19 +182,28 @@ function ProjectForm() {
 
         <fieldset className="field">
           <legend className="field-label">مهارتهای مورد نیاز</legend>
+          <input
+            type="search" placeholder="جست‌وجوی مهارت…" value={skillQuery}
+            aria-label="جست‌وجوی مهارت" onChange={(event) => setSkillQuery(event.target.value)}
+          />
           <div className="checkbox-grid">
             {skills.length === 0 && <span className="muted">مهارتی وجود ندارد.</span>}
-            {skills.map((item) => (
-              <label className="checkbox-chip" key={item.id}>
-                <input
-                  type="checkbox" checked={form.skillIds.includes(Number(item.id))}
-                  onChange={() => setForm((current) => ({
-                    ...current, skillIds: toggleId(current.skillIds, item.id),
-                  }))}
-                />
-                {item.name}
-              </label>
-            ))}
+            {skills
+              .filter((item) => item.name.toLowerCase().includes(skillQuery.trim().toLowerCase()))
+              .map((item) => (
+                <label className="checkbox-chip" key={item.id}>
+                  <input
+                    type="checkbox" checked={form.skillIds.includes(Number(item.id))}
+                    onChange={() => setForm((current) => ({
+                      ...current, skillIds: toggleId(current.skillIds, item.id),
+                    }))}
+                  />
+                  {item.name}
+                </label>
+              ))}
+            {skills.length > 0 && skills.every(
+              (item) => !item.name.toLowerCase().includes(skillQuery.trim().toLowerCase())
+            ) && <span className="muted">مهارتی با این عبارت پیدا نشد.</span>}
           </div>
         </fieldset>
 

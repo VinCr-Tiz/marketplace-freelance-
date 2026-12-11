@@ -8,17 +8,41 @@ import {
 function Projects() {
   const [projects, setProjects] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [skills, setSkills] = useState([]);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [skill, setSkill] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api.get('/categories')
-      .then((data) => setCategories(data.categories))
+    Promise.all([api.get('/categories'), api.get('/skills')])
+      .then(([categoryData, skillData]) => {
+        setCategories(categoryData.categories);
+        setSkills(skillData.skills);
+      })
       .catch(() => setError('دستهبندیها بارگذاری نشدند'));
   }, []);
+
+  useEffect(() => {
+    const term = searchInput.trim();
+    if (term.length < 2) {
+      setSuggestions([]);
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api.get(`/projects/autocomplete?search=${encodeURIComponent(term)}`, {
+        signal: controller.signal,
+      })
+        .then((data) => setSuggestions(data.suggestions || []))
+        .catch(() => {});
+    }, 200);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [searchInput]);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput.trim()), 300);
@@ -30,6 +54,7 @@ function Projects() {
     setLoading(true);
     const query = new URLSearchParams({ search, status: 'open' });
     if (category) query.set('category', category);
+    if (skill) query.set('skill', skill);
     api.get(`/projects?${query}`, { signal: controller.signal })
       .then((data) => { setProjects(data.projects); setError(''); })
       .catch((err) => {
@@ -39,7 +64,7 @@ function Projects() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [search, category]);
+  }, [search, category, skill]);
 
   return (
     <section>
@@ -51,10 +76,35 @@ function Projects() {
       <div className="toolbar">
         <div className="field">
           <label htmlFor="project-search">جستوجو</label>
-          <input
-            id="project-search" type="search" placeholder="عنوان یا توضیحات پروژه…"
-            value={searchInput} onChange={(event) => setSearchInput(event.target.value)}
-          />
+          <div className="search-input-wrap">
+            <input
+              id="project-search" type="search" autoComplete="off"
+              placeholder="عنوان یا توضیحات پروژه…"
+              value={searchInput}
+              onChange={(event) => { setSearchInput(event.target.value); setShowSuggestions(true); }}
+              onFocus={() => setShowSuggestions(true)}
+              onBlur={() => setTimeout(() => setShowSuggestions(false), 150)}
+            />
+            {showSuggestions && suggestions.length > 0 && (
+              <ul className="autocomplete-list">
+                {suggestions.map((title) => (
+                  <li key={title}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setSearchInput(title);
+                        setSearch(title);
+                        setShowSuggestions(false);
+                      }}
+                    >
+                      {title}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
         <div className="field">
           <label htmlFor="category-filter">دستهبندی</label>
@@ -62,6 +112,15 @@ function Projects() {
             <option value="">همه دستهبندیها</option>
             {categories.map((item) => (
               <option key={item.id} value={item.id}>{item.title}</option>
+            ))}
+          </select>
+        </div>
+        <div className="field">
+          <label htmlFor="skill-filter">مهارت</label>
+          <select id="skill-filter" value={skill} onChange={(event) => setSkill(event.target.value)}>
+            <option value="">همه مهارت‌ها</option>
+            {skills.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
             ))}
           </select>
         </div>
@@ -74,7 +133,7 @@ function Projects() {
             title="پروژهای پیدا نشد"
             message="عبارت جستوجو یا فیلتر دیگری امتحان کنید."
             action={<button className="btn btn-secondary" type="button" onClick={() => {
-              setSearchInput(''); setCategory('');
+              setSearchInput(''); setCategory(''); setSkill(''); setSuggestions([]);
             }}>پاک کردن فیلترها</button>}
           />
         ) : (
