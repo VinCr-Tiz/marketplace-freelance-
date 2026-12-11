@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import api from './api';
 import { useAuth } from './AuthContext';
 import {
-  Alert, BackLink, Loading, StatusBadge, TagList, formatDate, statusLabel,
+  Alert, BackLink, Loading, StatusBadge, TagList, formatAmount, formatDate, statusLabel,
 } from './ui';
 
 function ProjectDetails() {
@@ -70,6 +70,12 @@ function ProjectDetails() {
           <dl className="meta-list">
             <div><dt>نوع قیمتگذاری</dt><dd>{statusLabel(project.priceType)}</dd></div>
             <div><dt>{project.priceType === 'hourly' ? 'نرخ ساعتی' : 'بودجه'}</dt><dd>{new Intl.NumberFormat('fa-IR').format(project.budget)} تومان</dd></div>
+            {project.agreedAmount !== null && (
+              <div><dt>مبلغ توافق‌شده</dt><dd>{formatAmount(project.agreedAmount)}</dd></div>
+            )}
+            {project.agreedDays && (
+              <div><dt>زمان تخمینی توافق</dt><dd>{project.agreedDays} روز</dd></div>
+            )}
             <div><dt>مهلت تحویل</dt><dd>{formatDate(project.deadline)}</dd></div>
             <div><dt>وضعیت</dt><dd><StatusBadge status={project.status} /></dd></div>
             <div><dt>پیشنهادها</dt><dd>{project.proposalCount ?? '—'}</dd></div>
@@ -85,12 +91,27 @@ function ProjectDetails() {
             {project.employer.location && <p className="muted">{project.employer.location}</p>}
           </div>
 
+          {project.freelancer && (
+            <div className="detail-section">
+              <h3>فریلنسر منتخب</h3>
+              <p>
+                <strong>{project.freelancer.firstName} {project.freelancer.lastName}</strong>
+              </p>
+              {project.freelancer.professionalTitle && <p className="muted">{project.freelancer.professionalTitle}</p>}
+              {project.freelancer.bio && <p>{project.freelancer.bio}</p>}
+              {project.freelancer.location && <p className="muted">{project.freelancer.location}</p>}
+            </div>
+          )}
+
           <div className="actions">
-            {project.isOwner && (
-              <>
-                <Link className="btn btn-secondary" to={`/projects/${project.id}/edit`}>ویرایش پروژه</Link>
-                <Link className="btn btn-primary" to={`/projects/${project.id}/proposals`}>بررسی پیشنهادها</Link>
-              </>
+            {project.isOwner && ['draft', 'open'].includes(project.status) && (
+              <Link className="btn btn-secondary" to={`/projects/${project.id}/edit`}>ویرایش پروژه</Link>
+            )}
+            {project.isOwner && project.status === 'open' && (
+              <Link className="btn btn-primary" to={`/projects/${project.id}/proposals`}>بررسی پیشنهادها</Link>
+            )}
+            {project.canAccessWorkspace && (
+              <Link className="btn btn-primary" to={`/workspaces/${project.id}`}>ورود به فضای کاری</Link>
             )}
             {!project.isOwner && user && myProposal && (
               <>

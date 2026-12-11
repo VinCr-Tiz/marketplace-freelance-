@@ -36,6 +36,7 @@ function Navbar() {
           <>
             <NavLink to="/my-projects" onClick={closeMenu}>پروژههای من</NavLink>
             <NavLink to="/my-proposals" onClick={closeMenu}>پیشنهادهای من</NavLink>
+            <NavLink to="/workspaces" onClick={closeMenu}>فضاهای کاری</NavLink>
           </>
         )}
         {user && (

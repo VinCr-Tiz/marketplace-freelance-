@@ -4,9 +4,12 @@ const statusLabels = {
   draft: 'پیشنویس',
   open: 'باز',
   in_progress: 'در حال انجام',
+  submitted: 'تحویل شده',
+  revision_requested: 'درخواست اصلاح',
   completed: 'تکمیل شده',
   cancelled: 'لغو شده',
   pending: 'در انتظار بررسی',
+  approved: 'تایید شده',
   accepted: 'پذیرفته شده',
   rejected: 'رد شده',
   withdrawn: 'پس گرفته شده',
@@ -26,6 +29,15 @@ export function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
   return new Intl.DateTimeFormat('fa-IR', { dateStyle: 'medium' }).format(date);
+}
+
+export function formatDateTime(value) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('fa-IR', {
+    dateStyle: 'medium', timeStyle: 'short',
+  }).format(date);
 }
 
 export function formatAmount(value) {

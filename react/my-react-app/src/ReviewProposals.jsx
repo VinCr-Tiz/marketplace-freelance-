@@ -71,7 +71,9 @@ function ReviewProposals() {
             <article className="card proposal-card" key={proposal.id}>
               <header>
                 <h3>
-                  {proposal.first_name} {proposal.last_name}
+                  <Link to={`/users/${proposal.freelancer_id}`}>
+                    {proposal.first_name} {proposal.last_name}
+                  </Link>
                   {proposal.professional_title && (
                     <span className="muted"> — {proposal.professional_title}</span>
                   )}

@@ -73,6 +73,9 @@ function MyProposals() {
                 <p className="muted">{proposal.cover_letter}</p>
                 <div className="actions">
                   <Link className="btn btn-secondary btn-small" to={`/projects/${proposal.project_id}`}>مشاهده پروژه</Link>
+                  {proposal.status === 'accepted' && (
+                    <Link className="btn btn-primary btn-small" to={`/workspaces/${proposal.project_id}`}>فضای کاری</Link>
+                  )}
                   {proposal.status === 'pending' && (
                     <button
                       className="btn btn-danger btn-small" type="button"

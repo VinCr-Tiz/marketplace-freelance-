@@ -16,6 +16,9 @@ import MyProposals from './MyProposals';
 import ReviewProposals from './ReviewProposals';
 import Profile from './Profile';
 import Admin from './Admin';
+import MyWorkspaces from './MyWorkspaces';
+import Workspace from './Workspace';
+import UserProfile from './UserProfile';
 
 function ProtectedRoute({ adminOnly = false }) {
   const { user, ready } = useAuth();
@@ -59,6 +62,9 @@ function App() {
             <Route path="/projects/:id/proposals" element={<ReviewProposals />} />
             <Route path="/my-projects" element={<MyProjects />} />
             <Route path="/my-proposals" element={<MyProposals />} />
+            <Route path="/workspaces" element={<MyWorkspaces />} />
+            <Route path="/workspaces/:id" element={<Workspace />} />
+            <Route path="/users/:id" element={<UserProfile />} />
             <Route path="/profile" element={<Profile />} />
           </Route>
           <Route element={<ProtectedRoute adminOnly />}>

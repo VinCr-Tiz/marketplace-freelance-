@@ -83,6 +83,9 @@ function MyProjects() {
                     <td>
                       <div className="actions">
                         <Link className="btn btn-secondary btn-small" to={`/projects/${project.id}`}>جزئیات</Link>
+                        {['in_progress', 'submitted', 'revision_requested', 'completed'].includes(project.status) && (
+                          <Link className="btn btn-primary btn-small" to={`/workspaces/${project.id}`}>فضای کاری</Link>
+                        )}
                         {['draft', 'open'].includes(project.status) && (
                           <Link className="btn btn-secondary btn-small" to={`/projects/${project.id}/edit`}>ویرایش</Link>
                         )}
