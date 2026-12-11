@@ -6,22 +6,13 @@ const { asyncHandler, fail, nonEmptyText, optionalText } = require('../http');
 const {
   loginRateLimit, forgotPasswordRateLimit, requireAuth, setSessionUser, isAdmin,
 } = require('../middleware');
+const { hashToken, emailOf } = require('./auth.helpers');
 
 const router = express.Router();
 const RESET_TTL_MINUTES = 15;
 const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
 const exposeResetLink = process.env.NODE_ENV !== 'production' ||
   process.env.EXPOSE_RESET_LINK === 'true';
-
-function hashToken(token) {
-  return crypto.createHash('sha256').update(token).digest('hex');
-}
-
-function emailOf(value) {
-  const email = nonEmptyText(value, 'ایمیل', 5, 255).toLowerCase();
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail(400, 'ایمیل نامعتبر است');
-  return email;
-}
 
 // GET /api/auth/me - used by the SPA on startup to restore the session.
 router.get(['/api/auth/me', '/me'], (req, res) => {

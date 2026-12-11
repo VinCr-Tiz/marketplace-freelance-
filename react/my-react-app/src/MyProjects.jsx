@@ -51,7 +51,7 @@ function MyProjects() {
       <div className="page-header">
         <h1>پروژههای من</h1>
         <p>پروژههایی که به عنوان کارفرما ثبت کردهاید را مدیریت کنید.</p>
-        <div className="actions"><Link className="btn btn-primary" to="/projects/new">ثبت پروژهใหม่</Link></div>
+        <div className="actions"><Link className="btn btn-primary" to="/projects/new">ثبت پروژه</Link></div>
       </div>
 
       <Alert message={error} />
