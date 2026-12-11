@@ -104,17 +104,5 @@ http://localhost:8080
 - فریلنسر: `sara@demo.local`
 - مدیر: `admin@demo.local`
 
-## اجرای تست‌ها
 
-برای اجرای تست‌های پروژه از دستور زیر استفاده کنید:
-
-```bash
-npm test
-```
-
-برای اجرای تست‌های واحد:
-
-```bash
-npm run test:unit
-```
 
