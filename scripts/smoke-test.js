@@ -53,6 +53,7 @@ async function main() {
   });
   assert.equal(signup.status, 201);
   const freelancerCookie = signup.cookie;
+  const freelancerId = signup.data.user.id;
   step('signup and session');
 
   const employer = await call('/auth/login', {
@@ -136,6 +137,129 @@ async function main() {
   const mine = await call('/my/proposals', { cookie: freelancerCookie });
   assert.equal(mine.data.proposals[0].status, 'accepted');
   step('accept proposal atomically moves project to in_progress');
+
+  const workspace = await call(`/projects/${createdProjectId}/workspace`, { cookie: freelancerCookie });
+  assert.equal(workspace.status, 200);
+  assert.equal(workspace.data.workspace.role, 'freelancer');
+  assert.equal(workspace.data.workspace.project.status, 'in_progress');
+  assert.equal(Number(workspace.data.workspace.project.agreedAmount), 4500000);
+  assert.equal(workspace.data.workspace.project.freelancer.firstName, 'Test');
+  step('selected freelancer opens the private workspace');
+
+  const saraLogin = await call('/auth/login', {
+    method: 'POST',
+    body: { email: 'sara@demo.local', password: 'Demo1234' },
+  });
+  assert.equal(saraLogin.status, 200);
+  const outsiderWorkspace = await call(`/projects/${createdProjectId}/workspace`, {
+    cookie: saraLogin.cookie,
+  });
+  assert.equal(outsiderWorkspace.status, 403);
+  step('unrelated freelancer is denied workspace access');
+
+  const firstMessage = await call(`/projects/${createdProjectId}/messages`, {
+    method: 'POST', cookie: employerCookie,
+    body: { body: 'Hello, please share your progress.' },
+  });
+  assert.equal(firstMessage.status, 201);
+  const freelancerMessages = await call(`/projects/${createdProjectId}/messages`, {
+    cookie: freelancerCookie,
+  });
+  assert.equal(freelancerMessages.status, 200);
+  assert.equal(freelancerMessages.data.messages.length, 1);
+  assert.equal(freelancerMessages.data.unreadCount, 1);
+  await call(`/projects/${createdProjectId}/messages/read`, {
+    method: 'POST', cookie: freelancerCookie,
+  });
+  const readMessages = await call(`/projects/${createdProjectId}/messages`, {
+    cookie: freelancerCookie,
+  });
+  assert.equal(readMessages.data.unreadCount, 0);
+  step('project messaging with unread tracking');
+
+  const firstDelivery = await call(`/projects/${createdProjectId}/submissions`, {
+    method: 'POST', cookie: freelancerCookie,
+    body: {
+      title: 'First delivery', description: 'The first complete version of the work.',
+      link: 'https://example.com/delivery-1',
+    },
+  });
+  assert.equal(firstDelivery.status, 201);
+  const submittedDetails = await call(`/projects/${createdProjectId}`, { cookie: freelancerCookie });
+  assert.equal(submittedDetails.data.project.status, 'submitted');
+
+  const missingFeedback = await call(
+    `/submissions/${firstDelivery.data.submission.id}/review`,
+    { method: 'POST', cookie: employerCookie, body: { action: 'revision' } }
+  );
+  assert.equal(missingFeedback.status, 400);
+  const revision = await call(
+    `/submissions/${firstDelivery.data.submission.id}/review`,
+    {
+      method: 'POST', cookie: employerCookie,
+      body: { action: 'revision', feedback: 'Please fix the responsive layout and resubmit.' },
+    }
+  );
+  assert.equal(revision.status, 200);
+  const revisionDetails = await call(`/projects/${createdProjectId}`, { cookie: freelancerCookie });
+  assert.equal(revisionDetails.data.project.status, 'revision_requested');
+
+  const secondDelivery = await call(`/projects/${createdProjectId}/submissions`, {
+    method: 'POST', cookie: freelancerCookie,
+    body: {
+      title: 'Second delivery', description: 'The revised version with the requested fixes.',
+      link: 'https://example.com/delivery-2',
+    },
+  });
+  assert.equal(secondDelivery.status, 201);
+  const outsiderReview = await call(
+    `/submissions/${secondDelivery.data.submission.id}/review`,
+    { method: 'POST', cookie: saraLogin.cookie, body: { action: 'approve' } }
+  );
+  assert.equal(outsiderReview.status, 403);
+  const approved = await call(
+    `/submissions/${secondDelivery.data.submission.id}/review`,
+    { method: 'POST', cookie: employerCookie, body: { action: 'approve' } }
+  );
+  assert.equal(approved.status, 200);
+  const completedDetails = await call(`/projects/${createdProjectId}`, { cookie: freelancerCookie });
+  assert.equal(completedDetails.data.project.status, 'completed');
+
+  const lateDelivery = await call(`/projects/${createdProjectId}/submissions`, {
+    method: 'POST', cookie: freelancerCookie,
+    body: {
+      title: 'Late delivery', description: 'This delivery must be rejected.',
+      link: 'https://example.com/delivery-3',
+    },
+  });
+  assert.equal(lateDelivery.status, 409);
+  step('submission, revision request, resubmission and approval lifecycle');
+
+  const freelancerReview = await call(`/projects/${createdProjectId}/reviews`, {
+    method: 'POST', cookie: freelancerCookie,
+    body: { rating: 5, comment: 'Clear requirements and fast feedback.' },
+  });
+  assert.equal(freelancerReview.status, 201);
+  const duplicateReview = await call(`/projects/${createdProjectId}/reviews`, {
+    method: 'POST', cookie: freelancerCookie,
+    body: { rating: 4, comment: 'A second review must not be accepted.' },
+  });
+  assert.equal(duplicateReview.status, 409);
+  const employerReview = await call(`/projects/${createdProjectId}/reviews`, {
+    method: 'POST', cookie: employerCookie,
+    body: { rating: 4, comment: 'Good communication and a clean final delivery.' },
+  });
+  assert.equal(employerReview.status, 201);
+  const outsiderReviewAttempt = await call(`/projects/${createdProjectId}/reviews`, {
+    method: 'POST', cookie: saraLogin.cookie,
+    body: { rating: 1, comment: 'Unrelated users cannot review this project.' },
+  });
+  assert.equal(outsiderReviewAttempt.status, 403);
+  const received = await call(`/users/${freelancerId}/reviews`, { cookie: employerCookie });
+  assert.equal(received.status, 200);
+  assert.equal(received.data.reviewCount, 1);
+  assert.equal(received.data.averageRating, 4);
+  step('one review per participant, completed projects only, rating average');
 
   const lateProposal = await call(`/projects/${createdProjectId}/proposals`, {
     method: 'POST', cookie: admin.cookie,

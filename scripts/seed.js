@@ -91,6 +91,70 @@ async function ensureProposal(projectId, freelancerId, proposal) {
   );
 }
 
+// A completed demo project so ratings, reviews and the completed workspace can
+// be inspected immediately after seeding.
+async function ensureCompletedWorkspace(employerId, freelancerId, project) {
+  const projectId = await ensureProject(employerId, project, project.categories,
+    project.skills);
+  await pool.query(
+    `UPDATE projects
+        SET freelancer_id = $2, agreed_amount = $3, agreed_days = $4,
+            status = 'completed', completed_at = now() - interval '3 days',
+            updated_at = now() - interval '3 days'
+      WHERE project_id = $1 AND freelancer_id IS NULL`,
+    [projectId, freelancerId, project.amount, project.days]
+  );
+  await pool.query(
+    `INSERT INTO proposals
+       (project_id, freelancer_id, proposed_amount, cover_letter,
+        estimated_hours, estimated_days, status)
+     VALUES ($1, $2, $3, $4, NULL, $5, 'accepted')
+     ON CONFLICT (project_id, freelancer_id) DO NOTHING`,
+    [projectId, freelancerId, project.amount, project.coverLetter, project.days]
+  );
+
+  const messages = await pool.query(
+    'SELECT 1 FROM project_messages WHERE project_id = $1 LIMIT 1', [projectId]
+  );
+  if (!messages.rows[0]) {
+    await pool.query(
+      `INSERT INTO project_messages (project_id, sender_id, body, read_at)
+       VALUES ($1, $2, $3, now() - interval '5 days'),
+              ($1, $4, $5, now() - interval '4 days')`,
+      [projectId, employerId, 'سلام، زمان تحویل نسخه اول چه زمانی است؟',
+        freelancerId, 'سلام، تا پایان هفته نسخه اول را تحویل می‌دهم.']
+    );
+  }
+
+  const submissions = await pool.query(
+    'SELECT 1 FROM project_submissions WHERE project_id = $1 LIMIT 1', [projectId]
+  );
+  if (!submissions.rows[0]) {
+    await pool.query(
+      `INSERT INTO project_submissions
+         (project_id, freelancer_id, title, description, result_link,
+          status, review_feedback, reviewed_by, reviewed_at, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'approved', $6, $7,
+               now() - interval '3 days', now() - interval '4 days')`,
+      [projectId, freelancerId, 'تحویل نسخه نهایی',
+        'نسخه نهایی پروژه همراه با اصلاحات درخواستی کارفرما.',
+        'https://example.com/demo-final-delivery', 'کار با کیفیت تحویل داده شد.',
+        employerId]
+    );
+  }
+
+  await pool.query(
+    `INSERT INTO project_reviews
+       (project_id, reviewer_id, reviewee_id, rating, comment, created_at)
+     VALUES ($1, $2, $3, 5, $4, now() - interval '2 days'),
+            ($1, $3, $2, 5, $5, now() - interval '2 days')
+     ON CONFLICT (project_id, reviewer_id) DO NOTHING`,
+    [projectId, employerId, freelancerId,
+      'تحویل به‌موقع، ارتباط خوب و کیفیت عالی.',
+      'همکاری محترمانه و بازخورد سریع و شفاف.']
+  );
+}
+
 async function main() {
   for (const [title, description] of categories) {
     await pool.query(
@@ -157,6 +221,15 @@ async function main() {
   await ensureProposal(projectTwo, freelancerId, {
     amount: 600000, coverLetter: 'آشنایی کامل با React و پیادهسازی رابط راستچین دارم.',
     estimatedHours: 40,
+  });
+
+  await ensureCompletedWorkspace(employerId, freelancerId, {
+    title: 'طراحی و پیاده‌سازی صفحه فرود فروشگاه',
+    description: 'طراحی و پیاده‌سازی یک صفحه فرود واکنش‌گرا برای فروشگاه اینترنتی، شامل بخش معرفی محصولات و فرم خبرنامه.',
+    priceType: 'fixed', budget: 4800000, amount: 4500000,
+    status: 'completed', days: 14,
+    coverLetter: 'با تجربه در طراحی صفحات فرود، نمونه اولیه را در سه روز ارائه می‌دهم.',
+    categories: ['توسعه وب', 'طراحی UI/UX'], skills: ['React', 'HTML/CSS', 'Figma'],
   });
 
   console.log(`Seed complete. Demo password for all demo accounts: ${DEMO_PASSWORD}`);
