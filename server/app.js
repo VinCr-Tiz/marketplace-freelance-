@@ -44,6 +44,7 @@ app.use(require('./routes/meta'));
 app.use(require('./routes/projects'));
 app.use(require('./routes/proposals'));
 app.use(require('./routes/workspace'));
+app.use(require('./routes/messages'));
 app.use(require('./routes/profile'));
 app.use(require('./routes/admin'));
 
