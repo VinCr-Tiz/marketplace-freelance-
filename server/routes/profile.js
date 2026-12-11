@@ -21,7 +21,15 @@ async function profileFor(userId) {
               (SELECT jsonb_agg(jsonb_build_object('id', s.skill_id, 'name', s.skill_name)
                                 ORDER BY s.skill_name)
                  FROM user_skills us JOIN skills s ON s.skill_id = us.skill_id
-                WHERE us.profile_id = prof.profile_id), '[]'::jsonb) AS skills
+                WHERE us.profile_id = prof.profile_id), '[]'::jsonb) AS skills,
+            COALESCE((SELECT round(avg(r.rating)::numeric, 2)
+                        FROM project_reviews r WHERE r.reviewee_id = u.user_id), 0)
+              AS average_rating,
+            (SELECT count(*)::int FROM project_reviews r
+              WHERE r.reviewee_id = u.user_id) AS review_count,
+            (SELECT count(*)::int FROM projects p
+              WHERE p.freelancer_id = u.user_id AND p.status = 'completed')
+              AS completed_projects
        FROM users u
        LEFT JOIN profiles_user prof ON prof.user_id = u.user_id
       WHERE u.user_id = $1`, [userId]
@@ -107,6 +115,9 @@ router.get(['/api/users/:id', '/users/:id'], requireAuth, asyncHandler(async (re
       bio: profile.bio,
       location: profile.location,
       skills: profile.skills,
+      averageRating: Number(profile.average_rating),
+      reviewCount: profile.review_count,
+      completedProjects: profile.completed_projects,
       createdAt: profile.created_at,
     },
   });

@@ -46,6 +46,7 @@ app.use(require('./routes/proposals'));
 app.use(require('./routes/workspace'));
 app.use(require('./routes/messages'));
 app.use(require('./routes/submissions'));
+app.use(require('./routes/reviews'));
 app.use(require('./routes/profile'));
 app.use(require('./routes/admin'));
 
