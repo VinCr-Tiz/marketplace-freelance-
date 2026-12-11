@@ -120,7 +120,8 @@ router.post('/api/proposals/:id/accept', requireAuth, asyncHandler(async (req, r
   try {
     await client.query('BEGIN');
     const { rows } = await client.query(
-      `SELECT pr.proposal_id, pr.project_id, pr.status,
+      `SELECT pr.proposal_id, pr.project_id, pr.freelancer_id, pr.status,
+              pr.proposed_amount, pr.estimated_days,
               p.employer_id, p.status AS project_status
          FROM proposals pr
          JOIN projects p ON p.project_id = pr.project_id
@@ -144,8 +145,12 @@ router.post('/api/proposals/:id/accept', requireAuth, asyncHandler(async (req, r
       [proposal.project_id, id]
     );
     await client.query(
-      "UPDATE projects SET status = 'in_progress', updated_at = now() WHERE project_id = $1",
-      [proposal.project_id]
+      `UPDATE projects
+          SET status = 'in_progress', freelancer_id = $2, agreed_amount = $3,
+              agreed_days = $4, updated_at = now()
+        WHERE project_id = $1`,
+      [proposal.project_id, proposal.freelancer_id, proposal.proposed_amount,
+        proposal.estimated_days]
     );
     await client.query('COMMIT');
     res.json({ message: 'پیشنهاد پذیرفته شد و پروژه در حال انجام قرار گرفت' });

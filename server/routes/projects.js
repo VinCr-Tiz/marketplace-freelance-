@@ -8,11 +8,15 @@ const { requireAuth, requireNonAdmin } = require('../middleware');
 const router = express.Router();
 
 const PROJECT_SELECT = `
-  SELECT p.project_id AS id, p.employer_id, p.title, p.description,
+  SELECT p.project_id AS id, p.employer_id, p.freelancer_id, p.title, p.description,
          p.price_type, p.budget, p.status, p.deadline, p.created_at, p.updated_at,
+         p.agreed_amount, p.agreed_days, p.completed_at,
          u.first_name AS employer_first_name, u.last_name AS employer_last_name,
          prof.professional_title AS employer_title, prof.bio AS employer_bio,
          prof.location AS employer_location,
+         f.first_name AS freelancer_first_name, f.last_name AS freelancer_last_name,
+         fprof.professional_title AS freelancer_title, fprof.bio AS freelancer_bio,
+         fprof.location AS freelancer_location,
          (SELECT COALESCE(jsonb_agg(jsonb_build_object(
                     'id', c.category_id, 'title', c.title) ORDER BY c.title), '[]'::jsonb)
             FROM project_categories pc
@@ -28,13 +32,20 @@ const PROJECT_SELECT = `
     FROM projects p
     JOIN users u ON u.user_id = p.employer_id
     LEFT JOIN profiles_user prof ON prof.user_id = p.employer_id
+    LEFT JOIN users f ON f.user_id = p.freelancer_id
+    LEFT JOIN profiles_user fprof ON fprof.user_id = p.freelancer_id
 `;
 
 function serializeProject(row, viewer) {
   const isOwner = Boolean(viewer && Number(row.employer_id) === Number(viewer.id));
+  const isFreelancer = Boolean(
+    viewer && row.freelancer_id && Number(row.freelancer_id) === Number(viewer.id)
+  );
+  const workspaceStatuses = ['in_progress', 'submitted', 'revision_requested', 'completed'];
   const project = {
     id: Number(row.id),
     employerId: Number(row.employer_id),
+    freelancerId: row.freelancer_id === null ? null : Number(row.freelancer_id),
     employer: {
       firstName: row.employer_first_name,
       lastName: row.employer_last_name,
@@ -42,17 +53,31 @@ function serializeProject(row, viewer) {
       bio: row.employer_bio,
       location: row.employer_location,
     },
+    freelancer: row.freelancer_first_name ? {
+      firstName: row.freelancer_first_name,
+      lastName: row.freelancer_last_name,
+      professionalTitle: row.freelancer_title,
+      bio: row.freelancer_bio,
+      location: row.freelancer_location,
+    } : null,
     title: row.title,
     description: row.description,
     priceType: row.price_type,
     budget: Number(row.budget),
+    agreedAmount: row.agreed_amount === null ? null : Number(row.agreed_amount),
+    agreedDays: row.agreed_days,
     status: row.status,
     deadline: row.deadline,
+    completedAt: row.completed_at,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     categories: row.categories || [],
     skills: row.skills || [],
     isOwner,
+    isFreelancer,
+    canAccessWorkspace: Boolean(
+      (isOwner || isFreelancer) && workspaceStatuses.includes(row.status)
+    ),
   };
   if (isOwner) project.proposalCount = Number(row.proposal_count);
   return project;
@@ -134,6 +159,7 @@ router.get(['/api/projects', '/projects'], asyncHandler(async (req, res) => {
   const viewer = req.session?.user || null;
   const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const categoryId = req.query.category ? parseId(req.query.category) : null;
+  const skillId = req.query.skill ? parseId(req.query.skill) : null;
   const params = [];
   let where = "p.status = 'open'";
 
@@ -146,6 +172,11 @@ router.get(['/api/projects', '/projects'], asyncHandler(async (req, res) => {
     where += ` AND EXISTS (SELECT 1 FROM project_categories pc
               WHERE pc.project_id = p.project_id AND pc.category_id = $${params.length})`;
   }
+  if (skillId) {
+    params.push(skillId);
+    where += ` AND EXISTS (SELECT 1 FROM project_skills ps
+              WHERE ps.project_id = p.project_id AND ps.skill_id = $${params.length})`;
+  }
 
   const { rows } = await pool.query(
     `${PROJECT_SELECT} WHERE ${where} ORDER BY p.created_at DESC, p.project_id DESC
@@ -153,6 +184,20 @@ router.get(['/api/projects', '/projects'], asyncHandler(async (req, res) => {
   );
   res.json({ projects: rows.map((row) => serializeProject(row, viewer)) });
 }));
+
+// GET /api/projects/autocomplete - live title suggestions for the search box.
+router.get(['/api/projects/autocomplete', '/projects/autocomplete'],
+  asyncHandler(async (req, res) => {
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+    if (search.length < 2) return res.json({ suggestions: [] });
+    const { rows } = await pool.query(
+      `SELECT DISTINCT title FROM projects
+        WHERE status = 'open' AND title ILIKE $1
+        ORDER BY title
+        LIMIT 8`, [`%${search}%`]
+    );
+    res.json({ suggestions: rows.map((row) => row.title) });
+  }));
 
 // GET /api/projects/:id - full details, including the employer's public profile.
 router.get(['/api/projects/:id', '/projects/:id'], asyncHandler(async (req, res) => {
